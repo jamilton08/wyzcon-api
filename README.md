@@ -49,12 +49,22 @@ GET  /api/key/           PUT /api/key/
 GET  /api/assignments/   POST /api/assignments/
 GET  /api/assignments/<id>/   PATCH   DELETE
 GET  /api/assignments/<id>/submissions/
+GET  /api/courses/       POST /api/courses/
+GET  /api/courses/<id>/  PUT (the whole course)   DELETE
 ```
 
 `GET /api/health/` answers `{"ok": true}`.
 
-Another teacher's assignment answers "not found" on every route, the same as one that does
-not exist.
+Another teacher's assignment or course answers "not found" on every route, the same as one
+that does not exist.
+
+### A teacher's own courses
+
+A course is a teacher's own syllabus (title, subject, level, summary, overview, outcomes,
+prerequisites, story, policies, pacing) and its journeys: `[{id, title, goal, story,
+chapters: [{chapter, beat}]}]`. Chapters are named by their slug in the site's catalog; the
+server checks only that each one is shaped like a slug. A course holds nothing about students.
+Limits: 100 courses a teacher, 30 journeys a course, 40 chapters a journey.
 
 ## Run it on your computer
 
@@ -71,7 +81,7 @@ site at `http://localhost:5173` allowed to call it.
 ## Tests
 
 ```bash
-.venv/bin/python manage.py test          # 37 tests, every route, including one teacher against another
+.venv/bin/python manage.py test          # every route, including one teacher against another
 node scripts/e2e.mjs http://127.0.0.1:8000
 ```
 
