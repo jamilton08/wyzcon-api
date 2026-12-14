@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'accounts',
     'assignments',
+    'courses',
 ]
 
 MIDDLEWARE = [
@@ -122,6 +123,9 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024                             # any requ
 SESSION_DAYS = env_int('SESSION_DAYS', 14)                            # how long a sign-in lasts
 RUN_MAX_AGE_DAYS = env_int('RUN_MAX_AGE_DAYS', 30)                    # how long a run id is good for
 RESULTS_RETENTION_DAYS = env_int('RESULTS_RETENTION_DAYS', 180)       # after an assignment closes
+MAX_COURSES_PER_TEACHER = env_int('MAX_COURSES_PER_TEACHER', 100)    # a teacher's own courses
+MAX_JOURNEYS_PER_COURSE = 30
+MAX_CHAPTERS_PER_JOURNEY = 40
 # While Wyzcon Worlds is new, sign-up needs this code. Empty means anyone can sign up.
 SIGNUP_INVITE_CODE = env('SIGNUP_INVITE_CODE')
 
@@ -156,6 +160,7 @@ REST_FRAMEWORK = {
         'reset': env('RATE_RESET', '8/hour'),
         'open': env('RATE_OPEN', '600/min'),
         'submit': env('RATE_SUBMIT', '300/min'),
+        'courses': env('RATE_COURSES', '600/hour'),     # per teacher: saving a course as they edit it
     },
     'NUM_PROXIES': env_int('NUM_PROXIES', 1 if PRODUCTION else 0),
     'UNAUTHENTICATED_USER': None,
