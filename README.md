@@ -43,6 +43,8 @@ The signed-in teacher (`Authorization: Bearer <token>`), own rows only:
 ```
 POST /api/auth/signup/   POST /api/auth/login/   POST /api/auth/logout/
 GET  /api/auth/me/       DELETE /api/auth/me/    (deletes the account and everything under it)
+POST /api/auth/password/forgot/   emails a reset link (no sign-in; never says whether the account exists)
+POST /api/auth/password/reset/    sets a new password from that link and ends every sign-in
 GET  /api/key/           PUT /api/key/
 GET  /api/assignments/   POST /api/assignments/
 GET  /api/assignments/<id>/   PATCH   DELETE
@@ -96,8 +98,9 @@ Change any of these in `.env` or the code; none is locked in.
 - **Sign-in is a token in a header, not a cookie.** It works from any site address that is on
   the allowed list, and another site cannot make a signed-in request. A sign-in lasts 14 days.
 - **Sign-up needs an invite code** when `SIGNUP_INVITE_CODE` is set. Empty means open sign-up.
-- **No email is sent yet.** So there is no email check at sign-up and no "forgot my password".
-  Both need a mail service.
+- **Password reset is by email**, once `EMAIL_HOST` and the lines under it are set in `.env`
+  (`docs/DEPLOY.md`). Until then the API answers that reset is not set up. Resetting a
+  password never touches the grading key. There is still no email check at sign-up.
 - **Closed assignments are kept 180 days**, then `manage.py purge_closed` deletes them and
   their results. Nothing runs it on a schedule until you add the cron line in `docs/DEPLOY.md`.
 - **Limits:** a sealed result up to 512 kB, 500 results per assignment, and per-address rate
@@ -110,4 +113,4 @@ Change any of these in `.env` or the code; none is locked in.
 
 - The site's side: the `/a/<code>` page, `/teach`, the grader, and lesson kit 2.1.
 - Teams and the live board (step 2b), which need websockets and a privacy decision first.
-- Email, and copying backups off the server.
+- An email check at sign-up, and copying backups off the server.

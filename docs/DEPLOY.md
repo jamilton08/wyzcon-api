@@ -75,6 +75,29 @@ docker run --rm -v "$PWD/scripts:/s:ro" -e INVITE="$SIGNUP_INVITE_CODE" -e ORIGI
 
 Every line should say PASS and the last line "All checks passed."
 
+## Email (password reset)
+
+Password reset sends one email with a link. It needs a mail service that gives SMTP details
+(a host, a port, a user name and a password or key), and the DNS records that service asks
+for on the sending domain, so the mail is not treated as spam.
+
+Put the details in `.env` on the server, never anywhere else:
+
+```
+EMAIL_HOST=...
+EMAIL_PORT=587
+EMAIL_HOST_USER=...
+EMAIL_HOST_PASSWORD=...
+MAIL_FROM=Wyzcon Worlds <no-reply@wyzcon.com>
+```
+
+then `docker compose up -d`. To check it, ask for a reset on the site's sign-in page with your
+own account's email. `docker compose logs web --tail 30` shows an error if the service
+refused the mail.
+
+`SITE_URL` is where the link points. It defaults to the first address in `SITE_ORIGINS`; set
+it when the site moves to its own name.
+
 ## Updating
 
 ```bash
