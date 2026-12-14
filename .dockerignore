@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+dev.sqlite3
+.env
+.env.*
+backups
+docs

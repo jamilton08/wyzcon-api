@@ -1,0 +1,56 @@
+# The whole API on one small server: the app, its database, and the web server that gives it HTTPS.
+# Secrets and addresses come from .env (copy .env.example). See docs/DEPLOY.md.
+name: wyzcon-api
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wyzcon}
+      POSTGRES_USER: ${POSTGRES_USER:-wyzcon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Small on purpose: this server has 2 GB for everything.
+    command: postgres -c shared_buffers=128MB -c max_connections=30 -c work_mem=4MB
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wyzcon} -d ${POSTGRES_DB:-wyzcon}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 512m
+    # Not published: only the app, on the same private network, can reach the database.
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      WYZ_ENV: production
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    mem_limit: 128m
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate for API_HOST by itself, and passes requests to the app.
+# It answers for that one name only.
+{$API_HOST} {
+	encode gzip
+	request_body {
+		max_size 1MB
+	}
+	header -Server
+	reverse_proxy web:8000
+}
