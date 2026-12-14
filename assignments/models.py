@@ -29,6 +29,10 @@ class Assignment(models.Model):
     public_jwk = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    # Team worlds. With group_mode off the assignment is one student at a time and nothing readable is kept.
+    group_mode = models.BooleanField(default=False)
+    max_members = models.PositiveSmallIntegerField(default=4)
+    show_leaderboard = models.BooleanField(default=True)   # teams see other teams' names and progress
 
     class Meta:
         ordering = ['-created_at']
@@ -46,6 +50,7 @@ class Submission(models.Model):
     """
 
     assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name='submissions')
+    team = models.ForeignKey('teams.Team', null=True, blank=True, on_delete=models.SET_NULL, related_name='submissions')   # a team's result
     envelope = models.TextField()                       # the sealed file, byte for byte
     kid = models.CharField(max_length=64)               # which key it was sealed to
     run = models.CharField(max_length=32)               # the run id the server handed out

@@ -108,7 +108,7 @@ class Students(ApiTest):
 
     def test_open_gives_the_world_the_key_and_a_fresh_run(self):
         one, two = self.anon.get(self.url).data, self.anon.get(self.url.lower()).data
-        self.assertEqual(set(one), {'code', 'world', 'title', 'class_label', 'due_at', 'open', 'kid', 'public_jwk', 'run'})
+        self.assertEqual(set(one), {'code', 'world', 'title', 'class_label', 'due_at', 'open', 'kid', 'public_jwk', 'run', 'group_mode', 'max_members'})
         self.assertEqual((one['world'], one['title'], one['class_label'], one['open'], one['kid']),
                          ('networking/home-network-setup', 'Unit 2 lab', 'Period 3', True, self.ana.kid))
         self.assertNotEqual(one['run'], two['run'])
@@ -131,7 +131,8 @@ class Students(ApiTest):
         self.assertEqual(set(r.json()), {'ok', 'receipt', 'received_at'})
         row = Submission.objects.get()
         self.assertEqual(row.envelope, json.dumps(env))                              # byte for byte
-        self.assertEqual({f.name for f in Submission._meta.get_fields()}, {'id', 'assignment', 'envelope', 'kid', 'run', 'opened_at', 'received_at'})
+        self.assertEqual({f.name for f in Submission._meta.get_fields()}, {'id', 'assignment', 'team', 'envelope', 'kid', 'run', 'opened_at', 'received_at'})
+        self.assertIsNone(row.team)                                                  # one student: no team, nothing readable
         self.assertLessEqual(row.opened_at, row.received_at)
         self.assertLess(row.received_at - row.opened_at, timedelta(seconds=5))
         got = self.ana.get('/api/assignments/%d/submissions/' % self.a['id']).data

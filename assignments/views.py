@@ -40,7 +40,8 @@ class OpenAssignment(APIView):
 
     def get(self, request, code):
         a = get_object_or_404(Assignment, code=code.upper())
-        out = {'code': a.code, 'world': a.world, 'title': a.title, 'class_label': a.class_label, 'due_at': a.due_at, 'open': a.is_open}
+        out = {'code': a.code, 'world': a.world, 'title': a.title, 'class_label': a.class_label, 'due_at': a.due_at, 'open': a.is_open,
+               'group_mode': a.group_mode, 'max_members': a.max_members if a.group_mode else 1}
         if a.is_open:
             out.update({'kid': a.kid, 'public_jwk': a.public_jwk, 'run': runs.issue(a)})
         return Response(out)
@@ -96,6 +97,7 @@ def assignment_json(a, results=None):
         'id': a.pk, 'code': a.code, 'world': a.world, 'title': a.title, 'class_label': a.class_label,
         'due_at': a.due_at, 'kid': a.kid, 'open': a.is_open, 'created_at': a.created_at, 'closed_at': a.closed_at,
         'results': a.submissions.count() if results is None else results,
+        'group_mode': a.group_mode, 'max_members': a.max_members, 'show_leaderboard': a.show_leaderboard,
     }
 
 
@@ -109,6 +111,16 @@ def read_fields(data, a):
         if not isinstance(data['class_label'], str):
             return 'The class label must be text.'
         a.class_label = data['class_label'].strip()[:80]
+    for flag in ('group_mode', 'show_leaderboard'):
+        if flag in data:
+            if not isinstance(data[flag], bool):
+                return '"%s" must be true or false.' % flag
+            setattr(a, flag, data[flag])
+    if 'max_members' in data:
+        n = data['max_members']
+        if not isinstance(n, int) or isinstance(n, bool) or not 2 <= n <= 8:
+            return 'A team can have 2 to 8 students.'
+        a.max_members = n
     if 'due_at' in data:
         due = data['due_at']
         if due in (None, ''):
@@ -170,6 +182,10 @@ class OneAssignment(APIView):
                 return bad('"open" must be true or false.')
             a.closed_at = None if data['open'] else (a.closed_at or timezone.now())
         a.save()
+        if not a.is_open:
+            from teams.services import push_to_team
+            for team in a.teams.exclude(status='closed'):
+                push_to_team(team, {'type': 'closed', 'reason': 'Your teacher closed this assignment.'})
         return Response(assignment_json(a))
 
     def delete(self, request, pk):
@@ -184,6 +200,6 @@ class Submissions(APIView):
         a = get_object_or_404(Assignment, pk=pk, teacher=request.user)
         return Response([
             {'id': s.pk, 'run': s.run, 'kid': s.kid, 'opened_at': s.opened_at, 'received_at': s.received_at,
-             'receipt': receipt(s.envelope), 'envelope': json.loads(s.envelope)}
-            for s in a.submissions.all()
+             'receipt': receipt(s.envelope), 'envelope': json.loads(s.envelope), 'team': s.team.code if s.team else None}
+            for s in a.submissions.select_related('team')
         ])

@@ -1,4 +1,4 @@
-# The whole API on one small server: the app, its database, and the web server that gives it HTTPS.
+# The whole API on one small server: the app, its database, a relay for team rooms, and the web server that gives it HTTPS.
 # Secrets and addresses come from .env (copy .env.example). See docs/DEPLOY.md.
 name: wyzcon-api
 
@@ -22,6 +22,18 @@ services:
     mem_limit: 512m
     # Not published: only the app, on the same private network, can reach the database.
 
+  # Team rooms pass their messages through Redis. Nothing is kept on disk: it is a relay, not a store.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 128m
+
   web:
     build: .
     restart: unless-stopped
@@ -29,8 +41,11 @@ services:
     environment:
       WYZ_ENV: production
       POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     mem_limit: 512m
 

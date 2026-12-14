@@ -18,8 +18,12 @@ class Command(BaseCommand):
     def handle(self, *args, days, dry_run, **options):
         old = Assignment.objects.filter(closed_at__lt=timezone.now() - timedelta(days=days))
         stale = Session.objects.filter(expires_at__lt=timezone.now())
-        self.stdout.write('%d closed assignments older than %d days, %d expired sign-ins' % (old.count(), days, stale.count()))
+        from teams.models import Team
+        teams = Team.objects.filter(assignment__closed_at__lt=timezone.now() - timedelta(days=settings.TEAM_RETENTION_DAYS))
+        self.stdout.write('%d closed assignments older than %d days, %d expired sign-ins, %d teams of assignments closed over %d days'
+                          % (old.count(), days, stale.count(), teams.count(), settings.TEAM_RETENTION_DAYS))
         if not dry_run:
+            teams.delete()          # names, shared state and logs go; the sealed team results stay with the assignment
             old.delete()
             stale.delete()
             self.stdout.write('deleted')
