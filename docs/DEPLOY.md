@@ -54,7 +54,7 @@ docker compose ps
 docker compose logs web --tail 20
 ```
 
-All three services should be "running" (the database "healthy"). The first start takes a few
+All four services should be "running" (the database and Redis "healthy"). The first start takes a few
 minutes: it builds the app and Caddy fetches the HTTPS certificate. If the build stalls on a
 2 GB server, check the swap file is on (`free -h`).
 
@@ -77,15 +77,23 @@ docker run --rm -v "$PWD/scripts:/s:ro" -e INVITE="$(val SIGNUP_INVITE_CODE)" -e
 
 Every line should say PASS and the last line "All checks passed."
 
+The same for a team assignment, over live websockets:
+
+```bash
+docker run --rm -v "$PWD/scripts:/s:ro" -e INVITE="$(val SIGNUP_INVITE_CODE)" -e ORIGIN="${origins%%,*}" \
+  node:22-alpine node /s/e2e-teams.mjs "https://$(val API_HOST)"
+```
+
 ## Email (password reset)
 
 Password reset sends one email with a link. It needs a mail service that gives SMTP details
 (a host, a port, a user name and a password or key), and the DNS records that service asks
 for on the sending domain, so the mail is not treated as spam.
 
-With Zoho Mail on your own domain the host is `smtppro.zoho.com`, the port is 587, the user is
-the full mailbox address, and the password is an app password made in Zoho's account security
-page. `MAIL_FROM` has to be that mailbox or one of its aliases.
+With Zoho Mail the port is 587, the user is the full mailbox address, and the password is an
+app password made in Zoho's account security page. The host depends on the plan:
+`smtp.zoho.com` on the free plan, `smtppro.zoho.com` on a paid one. The wrong one answers
+"Access Restricted". `MAIL_FROM` has to be that mailbox or an address it may send as.
 
 Put the details in `.env` on the server, never anywhere else:
 
@@ -139,7 +147,7 @@ gunzip -c backups/<file>.sql.gz | docker compose exec -T db psql -U wyzcon wyzco
 ## Useful
 
 ```bash
-docker compose logs -f web                       # requests as they come in (no bodies are logged)
+docker compose logs -f web                       # start-up and errors (requests are not logged: a team token rides in the address)
 docker compose exec web python manage.py shell   # a Python prompt inside the app
 docker compose restart web
 docker stats --no-stream                          # memory per container

@@ -50,8 +50,10 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'corsheaders',
     'rest_framework',
+    'channels',
     'accounts',
     'assignments',
+    'teams',
 ]
 
 MIDDLEWARE = [
@@ -64,6 +66,7 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'config.urls'
 WSGI_APPLICATION = 'config.wsgi.application'
+ASGI_APPLICATION = 'config.asgi.application'
 AUTH_USER_MODEL = 'accounts.User'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -102,6 +105,13 @@ TIME_ZONE = 'UTC'
 USE_TZ = True
 USE_I18N = False
 
+# Team rooms talk through Redis, so every web process sees every message. With no REDIS_URL
+# (a laptop, the tests) they talk inside the one process.
+if env('REDIS_URL'):
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels_redis.core.RedisChannelLayer', 'CONFIG': {'hosts': [env('REDIS_URL')], 'capacity': 300, 'expiry': 20}}}
+else:
+    CHANNEL_LAYERS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+
 # ---- Who may call -----------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = SITE_ORIGINS
 CORS_ALLOW_CREDENTIALS = False          # sign-in is a token in a header, never a cookie
@@ -122,6 +132,11 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024                             # any requ
 SESSION_DAYS = env_int('SESSION_DAYS', 14)                            # how long a sign-in lasts
 RUN_MAX_AGE_DAYS = env_int('RUN_MAX_AGE_DAYS', 30)                    # how long a run id is good for
 RESULTS_RETENTION_DAYS = env_int('RESULTS_RETENTION_DAYS', 180)       # after an assignment closes
+# Teams (readable on the server while they play; see teams/models.py)
+TEAM_RETENTION_DAYS = env_int('TEAM_RETENTION_DAYS', 7)               # teams are deleted this long after their assignment closes
+MAX_TEAMS_PER_ASSIGNMENT = env_int('MAX_TEAMS_PER_ASSIGNMENT', 200)
+TEAM_EVENT_CAP = env_int('TEAM_EVENT_CAP', 2000)                      # log entries kept per team
+TEAM_STATE_MAX_BYTES = 400 * 1024
 # While Wyzcon Worlds is new, sign-up needs this code. Empty means anyone can sign up.
 SIGNUP_INVITE_CODE = env('SIGNUP_INVITE_CODE')
 
@@ -156,6 +171,7 @@ REST_FRAMEWORK = {
         'reset': env('RATE_RESET', '8/hour'),
         'open': env('RATE_OPEN', '600/min'),
         'submit': env('RATE_SUBMIT', '300/min'),
+        'join': env('RATE_JOIN', '300/min'),
     },
     'NUM_PROXIES': env_int('NUM_PROXIES', 1 if PRODUCTION else 0),
     'UNAUTHENTICATED_USER': None,
