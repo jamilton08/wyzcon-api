@@ -6,8 +6,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p backups && chmod 700 backups
-. ./.env
+# Read the two names from .env one line at a time. The file is not a shell script (MAIL_FROM has spaces and <>).
+val() { grep -E "^$1=" .env | head -1 | cut -d= -f2-; }
+user="$(val POSTGRES_USER)"; db="$(val POSTGRES_DB)"
 out="backups/wyzcon-$(date -u +%Y-%m-%d-%H%M).sql.gz"
-docker compose exec -T db pg_dump -U "${POSTGRES_USER:-wyzcon}" "${POSTGRES_DB:-wyzcon}" | gzip > "$out"
+docker compose exec -T db pg_dump -U "${user:-wyzcon}" "${db:-wyzcon}" | gzip > "$out"
 find backups -name 'wyzcon-*.sql.gz' -mtime +14 -delete
 echo "wrote $out ($(du -h "$out" | cut -f1))"

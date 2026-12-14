@@ -150,3 +150,81 @@ class Gate(ApiTest):
     def test_unknown_addresses_answer_in_json(self):
         r = self.anon.get('/api/nothing-here/')
         self.assertEqual((r.status_code, r['Content-Type']), (404, 'application/json'))
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend', MAIL_READY=True, SITE_URL=SITE)
+class PasswordReset(ApiTest):
+    NEW = 'a brand new password 77'
+
+    def link(self):
+        import re
+        from django.core import mail
+        body = mail.outbox[-1].body
+        m = re.search(r'%s/teach/reset#uid=([\w-]+)&token=([\w-]+)' % re.escape(SITE), body)
+        self.assertIsNotNone(m, body)
+        return {'uid': m.group(1), 'token': m.group(2)}
+
+    def forgot(self, email):
+        return self.anon.post('/api/auth/password/forgot/', {'email': email}, format='json')
+
+    def test_asking_never_says_whether_an_account_exists(self):
+        from django.core import mail
+        self.teacher('ana@school.org')
+        known, unknown = self.forgot('ANA@school.org'), self.forgot('ghost@school.org')
+        self.assertEqual((known.status_code, known.data), (unknown.status_code, unknown.data))
+        self.assertEqual([m.to for m in mail.outbox], [['ana@school.org']])
+        self.assertIn('does not change your grading passphrase', mail.outbox[0].body)
+
+    def test_reset_changes_the_password_ends_sign_ins_and_leaves_the_key_alone(self):
+        ana = self.teacher('ana@school.org')
+        key_before = ana.get('/api/key/').data
+        a = self.assignment(ana)
+        self.forgot('ana@school.org')
+        r = self.anon.post('/api/auth/password/reset/', {**self.link(), 'password': self.NEW}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(ana.get('/api/auth/me/').status_code, 401)                  # the old sign-in is over
+        login = lambda pw: self.anon.post('/api/auth/login/', {'email': 'ana@school.org', 'password': pw}, format='json')
+        self.assertEqual(login(PASSWORD).status_code, 401)
+        r = login(self.NEW)
+        self.assertEqual(r.status_code, 200)
+        again = APIClient()
+        again.credentials(HTTP_AUTHORIZATION='Bearer ' + r.data['token'])
+        self.assertEqual(again.get('/api/key/').data, key_before)                    # same key, same locked backups
+        self.assertEqual([x['id'] for x in again.get('/api/assignments/').data], [a['id']])
+
+    def test_a_link_works_once_and_for_an_hour(self):
+        self.teacher('ana@school.org')
+        self.forgot('ana@school.org')
+        link = self.link()
+        post = lambda **d: self.anon.post('/api/auth/password/reset/', {**link, 'password': self.NEW, **d}, format='json').status_code
+        self.assertEqual(post(password='short'), 400)                                # a weak password does not use the link up
+        self.assertEqual(post(token='made-up'), 400)
+        self.assertEqual(post(uid='zzzz'), 400)
+        self.assertEqual(post(), 200)
+        self.assertEqual(post(password='yet another password 88'), 400)              # used
+        self.forgot('ana@school.org')
+        link = self.link()
+        from unittest import mock
+        from datetime import datetime
+        with mock.patch('django.contrib.auth.tokens.PasswordResetTokenGenerator._now', return_value=datetime.now() + timedelta(hours=2)):
+            self.assertEqual(post(), 400)                                            # expired
+
+    def test_another_teachers_link_does_not_reset_me(self):
+        self.teacher('ana@school.org')
+        self.teacher('ben@school.org')
+        self.forgot('ben@school.org')
+        bens = self.link()
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        anas_uid = urlsafe_base64_encode(force_bytes(User.objects.get(email='ana@school.org').pk))
+        r = self.anon.post('/api/auth/password/reset/', {'uid': anas_uid, 'token': bens['token'], 'password': self.NEW}, format='json')
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(User.objects.get(email='ana@school.org').check_password(PASSWORD))
+
+    @override_settings(MAIL_READY=False)
+    def test_without_a_mail_service_it_says_so(self):
+        self.assertEqual(self.forgot('ana@school.org').status_code, 503)
+
+    def test_asking_is_rate_limited(self):
+        codes = [self.forgot('a@b.org').status_code for _ in range(9)]
+        self.assertEqual((codes[:8], codes[8]), ([200] * 8, 429))

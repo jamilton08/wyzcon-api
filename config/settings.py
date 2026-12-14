@@ -125,6 +125,23 @@ RESULTS_RETENTION_DAYS = env_int('RESULTS_RETENTION_DAYS', 180)       # after an
 # While Wyzcon Worlds is new, sign-up needs this code. Empty means anyone can sign up.
 SIGNUP_INVITE_CODE = env('SIGNUP_INVITE_CODE')
 
+# ---- Email (password reset) -------------------------------------------------------------
+# Any mail service that gives SMTP details works. With no EMAIL_HOST the API says plainly that
+# reset by email is not set up, instead of pretending to send.
+EMAIL_HOST = env('EMAIL_HOST')
+EMAIL_PORT = env_int('EMAIL_PORT', 587)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = env('EMAIL_USE_TLS', '1') == '1'
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env('MAIL_FROM', 'Wyzcon Worlds <no-reply@wyzcon.com>')
+EMAIL_BACKEND = env('EMAIL_BACKEND') or ('django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST else 'django.core.mail.backends.console.EmailBackend')
+EMAIL_FILE_PATH = env('EMAIL_FILE_PATH', '/tmp/wyzcon-mail')        # only for the file backend, in tests
+MAIL_READY = bool(EMAIL_HOST) or not PRODUCTION
+# Where the site lives: reset links point here. Defaults to the first allowed site address.
+SITE_URL = (env('SITE_URL') or SITE_ORIGINS[0]).rstrip('/')
+PASSWORD_RESET_TIMEOUT = 60 * 60                                    # a reset link works for one hour
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['accounts.auth.BearerAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
@@ -136,6 +153,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'signup': env('RATE_SIGNUP', '10/hour'),
         'login': env('RATE_LOGIN', '30/hour'),
+        'reset': env('RATE_RESET', '8/hour'),
         'open': env('RATE_OPEN', '600/min'),
         'submit': env('RATE_SUBMIT', '300/min'),
     },

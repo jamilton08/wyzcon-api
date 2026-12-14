@@ -68,12 +68,41 @@ Expect `{"ok": true}`. Then play a whole assignment against it. This makes two t
 accounts and deletes them at the end:
 
 ```bash
-cd /opt/wyzcon-api && . ./.env
-docker run --rm -v "$PWD/scripts:/s:ro" -e INVITE="$SIGNUP_INVITE_CODE" -e ORIGIN="${SITE_ORIGINS%%,*}" \
-  node:22-alpine node /s/e2e.mjs "https://$API_HOST"
+cd /opt/wyzcon-api
+val() { grep -E "^$1=" .env | head -1 | cut -d= -f2-; }
+origins="$(val SITE_ORIGINS)"
+docker run --rm -v "$PWD/scripts:/s:ro" -e INVITE="$(val SIGNUP_INVITE_CODE)" -e ORIGIN="${origins%%,*}" \
+  node:22-alpine node /s/e2e.mjs "https://$(val API_HOST)"
 ```
 
 Every line should say PASS and the last line "All checks passed."
+
+## Email (password reset)
+
+Password reset sends one email with a link. It needs a mail service that gives SMTP details
+(a host, a port, a user name and a password or key), and the DNS records that service asks
+for on the sending domain, so the mail is not treated as spam.
+
+With Zoho Mail on your own domain the host is `smtppro.zoho.com`, the port is 587, the user is
+the full mailbox address, and the password is an app password made in Zoho's account security
+page. `MAIL_FROM` has to be that mailbox or one of its aliases.
+
+Put the details in `.env` on the server, never anywhere else:
+
+```
+EMAIL_HOST=...
+EMAIL_PORT=587
+EMAIL_HOST_USER=...
+EMAIL_HOST_PASSWORD=...
+MAIL_FROM=Wyzcon Worlds <no-reply@wyzcon.com>
+```
+
+then `docker compose up -d`. To check it, ask for a reset on the site's sign-in page with your
+own account's email. `docker compose logs web --tail 30` shows an error if the service
+refused the mail.
+
+`SITE_URL` is where the link points. It defaults to the first address in `SITE_ORIGINS`; set
+it when the site moves to its own name.
 
 ## Updating
 
